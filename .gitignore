@@ -1,0 +1,11 @@
+*.exe
+*.zip
+*.log
+*.bin
+*.pdb
+.env*
+.vs/
+obj/
+bin/
+.local/
+SHA256SUMS.txt

@@ -1,0 +1,37 @@
+﻿TassClip 1.0 • Windows 10/11 x64 e iPhone
+===========================================
+1. Instale https://tailscale.com/download nos dois aparelhos e conecte ambos à mesma rede privada pessoal. No Windows, abra um novo terminal após instalar. Use computadores pessoais de confiança.
+2. Extraia o ZIP e abra TassClip-Setup.exe. Para instalar a partir do código-fonte use Instalar.cmd. Ele compila o código C# com o .NET Framework do Windows e registra o app para iniciar com seu usuário. Confira tailscale serve status e execute os comandos abaixo se a porta 8443 estiver livre. Na instalação por CMD, escolha S se a porta estiver livre. Autorize HTTPS no link do Tailscale se solicitado. Nunca habilite Funnel. Se necessário, execute manualmente no PowerShell
+
+tailscale serve --bg --https=8443 http://127.0.0.1:49361
+tailscale serve status
+
+3. Anote o endereço HTTPS que aparece. Acrescente /clip, por exemplo https://meu-pc.exemplo.ts.net:8443/clip
+Em Parear iPhone, cole a URL HTTPS com :8443 sem /clip e gere o QR. Escaneie no Safari. Para os atalhos opcionais, abra Ver chave para Atalhos. Digite-a no iPhone. Não compartilhe atalhos preenchidos. O Atalhos pode sincronizar pelo iCloud.
+
+ENVIAR PARA ILHÉUS
+No Atalhos, crie um atalho com estas ações em ordem.
+• Obter Área de Transferência.
+• Obter Texto da Entrada usando o resultado anterior.
+• Obter Conteúdo de URL. Informe o endereço completo acima. Expanda as opções.
+  Método POST. Cabeçalho Authorization com valor Bearer SUA_CHAVE (um espaço após Bearer).
+  Cabeçalho Content-Type com valor text/plain; charset=utf-8
+  Corpo da solicitação do tipo Arquivo. Selecione a variável Texto da etapa anterior como arquivo, sem abrir o seletor de documentos.
+• Mostrar Resultado. Espere OK antes de colar. Autorize as permissões na primeira execução.
+Copie um link no iPhone, rode o atalho e pressione Ctrl+V no Bloco de Notas. Para usar dois toques, abra Ajustes > Acessibilidade > Toque > Tocar Atrás > Toque Duplo e selecione o atalho.
+
+RECEBER DE ILHÉUS
+Habilite Permitir leitura pelo iPhone na bandeja. Essa permissão expira ao sair do app. Qualquer dispositivo na rede privada com a chave pode ler o texto atual enquanto estiver habilitada, inclusive senhas.
+Crie outro atalho com Obter Conteúdo de URL, mesmo endereço e Authorization, método GET, sem corpo. Confira o resultado com Visualização Rápida e use Copiar para Área de Transferência se estiver correto. Teste com texto sem dados sensíveis.
+
+SÃO PAULO
+Repita a instalação com o mesmo ZIP. Duplique os atalhos e troque endereço E chave. Para escolher o destino, crie um atalho com Escolher do Menu e Executar Atalho em cada opção, ou associe o PC mais usado ao toque duplo e o outro ao triplo.
+
+LIMITES E CONTROLE
+Clipboard de texto UTF-8 de 1 a 65536 bytes. POST substitui a seleção atual do clipboard. O app mantém até 50 transferências na memória. Clique no ícone da bandeja para buscar, copiar ou limpar. Fechar a janela mantém a sessão. Sair encerra o histórico. Limpar não apaga o clipboard do sistema. Win+V e a sincronização do Windows podem reter conteúdo se ativados. O PC deve estar acordado com o usuário conectado. Pause na bandeja para bloquear os dois sentidos. Trocar chave invalida os atalhos anteriores. A chave fica protegida via DPAPI do usuário. O serviço local atende apenas 127.0.0.1. Use apenas com uma conta pessoal no PC. Se outro programa ocupar a porta 49361, desative Serve até resolver. A configuração Serve persiste mesmo após sair do app.
+
+REMOÇÃO
+Desative apenas o encaminhamento criado para o TassClip com tailscale serve --https=8443 off
+Saia pela bandeja, remova o atalho TassClip do menu Iniciar, apague o valor TassClip de HKCU\Software\Microsoft\Windows\CurrentVersion\Run e a pasta %LOCALAPPDATA%\TassClip. Exclua os atalhos do telefone.
+
+Para testes de desenvolvimento, consulte README.md.

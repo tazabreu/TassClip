@@ -1,0 +1,35 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TassClip</title>
+<style>
+body{background:#100e15;color:white;font:16px system-ui;max-width:480px;margin:auto;padding:22px}b{color:#ee9560}h1{letter-spacing:-1px}h2{font-size:15px;color:#c4a6ff;margin-top:28px}button,textarea,input{box-sizing:border-box;font:inherit;padding:14px;border:none;border-radius:12px;background:#292531;color:white;margin:5px 0;width:100%}button{font-weight:600}button.primary{background:#c6aaff;color:#18111f}textarea{resize:vertical}p{color:#ffc18d}small{color:#bdb4ca}a{color:#ceacff}
+</style>
+<h1><b>[t+]</b> TassClip</h1><small id="state">Conectando…</small>
+<h2>TEXTO</h2><textarea id="text" rows="4" placeholder="Cole aqui o texto ou link"></textarea>
+<button id="send" class="primary">Enviar ao PC</button><button id="read">Receber do PC</button><button id="copy">Copiar texto</button>
+<h2>FOTOS E ARQUIVOS · 20 MiB</h2><input type="file" id="file"><button id="upload" class="primary">Enviar arquivo ao PC</button><button id="download">Buscar arquivo do PC</button>
+<a id="save" hidden>Salvar arquivo</a><p id="result" role="status"></p>
+<button id="forget">Desconectar deste navegador</button>
+<script>
+const el=id=>document.getElementById(id);
+let key=localStorage.getItem("tc"),token=location.hash.slice(1);
+history.replaceState(null,"","/");
+async function request(path,body,extra={}){
+ const response=await fetch(path,{method:body===undefined?"GET":"POST",body,headers:{Authorization:"Bearer "+key,...extra},cache:"no-store"});
+ if(!response.ok)throw Error(await response.text());
+ return response;
+}
+function run(task){return async()=>{el("result").textContent="Aguarde…";try{el("result").textContent=await task()}catch(e){el("result").textContent=e.message}}}
+run(async()=>{
+ if(token){key=token;key=await (await request("/pair","")).text();localStorage.setItem("tc",key);token=""}
+ if(!key)throw Error("Escaneie o QR do PC.");
+ await request("/status");el("state").textContent="Pareado com "+location.hostname;
+ return "Pronto para transferir.";
+})().then(()=>{if(el("state").textContent==="Conectando…")el("state").textContent="Escaneie um novo QR."});
+el("send").onclick=run(async()=>{await request("/clip",el("text").value);return "Cole no PC com Ctrl + V."});
+el("read").onclick=run(async()=>{el("text").value=await (await request("/clip")).text();return "Texto recebido."});
+el("copy").onclick=run(async()=>{await navigator.clipboard.writeText(el("text").value);return "Copiado."});
+el("upload").onclick=run(async()=>{const f=el("file").files[0];if(!f||!f.size||f.size>20971520)throw Error("Escolha um arquivo de 1 byte a 20 MiB.");await request("/file",f,{"X-Name":encodeURIComponent(f.name)});return "Abra o histórico no PC para salvar."});
+el("download").onclick=run(async()=>{let a=el("save");a.hidden=true;const r=await request("/file");if(a.href)URL.revokeObjectURL(a.href);a.href=URL.createObjectURL(await r.blob());a.download=decodeURIComponent(r.headers.get("X-Name"));a.textContent="Salvar "+a.download;a.hidden=false;return "Toque no link para salvar."});
+el("forget").onclick=()=>{localStorage.removeItem("tc");location.reload()};
+</script></html>
+
