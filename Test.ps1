@@ -40,13 +40,17 @@ try {
   [void](Send-Request POST /clip 413 fixture (New-Object byte[] 65537))
   [void](Send-Request POST /clip 400 fixture ([byte[]](65,0)))
   if((Read-Text (Send-Request GET / 200 $null)) -notmatch 'TassClip'){throw 'Web'}
+  $manifest=Read-Text (Send-Request GET /manifest.json 200 $null) | ConvertFrom-Json
+  if($manifest.name -ne 'TassClip'){throw 'Manifest'}
+  $iconBytes=Send-Request GET /icon.png 200 $null
+  if($iconBytes.Length -lt 100 -or $iconBytes[0] -ne 0x89 -or $iconBytes[1] -ne 0x50){throw 'Icon'}
   if((Read-Text (Send-Request POST /pair 200 pair-test)) -ne 'fixture'){throw 'Pair'}
   [void](Send-Request POST /pair 401 pair-test)
   if((Read-Text (Send-Request GET /inbox 200)) -ne '{}'){throw 'Inbox should be empty'}
   $bytes=[IO.File]::ReadAllBytes("$PSScriptRoot\TassClip.png")
   [void](Send-Request POST /file 200 fixture $bytes 'foto%22%5C.png')
   $item=Read-Text (Send-Request GET /inbox 200) | ConvertFrom-Json
-  if($item.kind -ne 'file' -or $item.name -ne 'foto__.png' -or $item.size -ne $bytes.Length){throw 'Inbox'}
+  if($item.kind -ne 'file' -or $item.name -ne 'foto__.png' -or $item.size -ne $bytes.Length -or $item.count -ne 1){throw 'Inbox'}
   $reply=Send-Request GET /file 200
   if([Convert]::ToBase64String($bytes) -cne [Convert]::ToBase64String($reply)){throw 'File mismatch'}
   [void](Send-Request GET /file 404)

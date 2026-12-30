@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.Security.Cryptography;
 using System.Collections.Generic;
 
@@ -15,12 +16,14 @@ partial class TassClip {
  static volatile string key;
  static volatile bool paused, allowRead;
  static string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TassClip","key.bin");
+ static byte[] appIcon;
 
  static HistoryWindow history;
  static EventWaitHandle activate;
  static string mock;
  static bool test;
  const string PausedText="O TassClip est\u00e1 pausado no PC.";
+ const string ManifestJson="{\"name\":\"TassClip\",\"short_name\":\"TassClip\",\"start_url\":\"/\",\"display\":\"standalone\",\"background_color\":\"#100e15\",\"theme_color\":\"#100e15\",\"icons\":[{\"src\":\"/icon.png\",\"sizes\":\"192x192\",\"type\":\"image/png\"}]}";
  static long lastSeen;
  static NotifyIcon tray;
  static ToolStripMenuItem pauseItem,readItem;
@@ -30,6 +33,19 @@ partial class TassClip {
  internal static void SetRead(bool on){allowRead=on;if(readItem!=null)readItem.Checked=on;}
  internal static void Notify(string text){
    if(tray!=null)tray.ShowBalloonTip(3000,"TassClip",text.Length>200?text.Substring(0,200):text,ToolTipIcon.Info);
+ }
+ static byte[] GetAppIcon(){
+   if(appIcon!=null)return appIcon;
+   using(var ico=Icon.ExtractAssociatedIcon(Application.ExecutablePath))
+   using(var bmp=new Bitmap(192,192))
+   using(var g=Graphics.FromImage(bmp))
+   using(var ms=new MemoryStream()){
+     g.Clear(Color.FromArgb(16,14,21));
+     g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+     if(ico!=null)using(var raw=ico.ToBitmap())g.DrawImage(raw,24,24,144,144);
+     bmp.Save(ms,ImageFormat.Png);
+     return appIcon=ms.ToArray();
+   }
  }
  static void Rotate(){
    Cancel();
@@ -95,7 +111,6 @@ partial class TassClip {
      else {
        if(!File.Exists(path))Rotate();
        else key=BitConverter.ToString(ProtectedData.Unprotect(File.ReadAllBytes(path),null,DataProtectionScope.CurrentUser)).Replace("-","");
-       
      }
      if(!test){
        history=new HistoryWindow(Pair);
@@ -105,7 +120,7 @@ partial class TassClip {
      var worker=new Thread(delegate(){
        while(true){
          try{using(var c=listener.AcceptTcpClient()){
-           c.ReceiveTimeout=c.SendTimeout=3000;
+           c.ReceiveTimeout=c.SendTimeout=10000;
            Serve(c.GetStream());
          }}catch(SocketException){return;}catch(Exception){}
        }
@@ -113,8 +128,8 @@ partial class TassClip {
      worker.IsBackground=true;worker.SetApartmentState(ApartmentState.STA);worker.Start();
      if(test){Thread.Sleep(args.Length>1?int.Parse(args[1])*1000:30000);return 0;}
      var menu=new ContextMenuStrip();
-     menu.Items.Add("Abrir",null,(s,e)=>history.OpenWindow());
-     menu.Items.Add("Enviar clipboard ao celular",null,(s,e)=>history.SendClipboard());
+     menu.Items.Add("Abrir\tCtrl+Alt+C",null,(s,e)=>history.OpenWindow());
+     menu.Items.Add("Enviar clipboard ao celular\tCtrl+Shift+V",null,(s,e)=>history.SendClipboard());
      menu.Items.Add("Parear celular",null,(s,e)=>Pair());
      menu.Items.Add(new ToolStripSeparator());
      pauseItem=new ToolStripMenuItem("Pausar"){CheckOnClick=true};
@@ -156,12 +171,18 @@ partial class TassClip {
    var headers=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
    for(int i=1;i<lines.Length;i++){
      int k=lines[i].IndexOf(':');if(k<1)return;
-     headers.Add(lines[i].Substring(0,k),lines[i].Substring(k+1).Trim());
+     headers[lines[i].Substring(0,k)]=lines[i].Substring(k+1).Trim();
    }
    if(lines[0]=="GET / HTTP/1.1"||lines[0].StartsWith("GET /?",StringComparison.Ordinal)){
      using(var page=typeof(TassClip).Assembly.GetManifestResourceStream("Mobile.html"))
      using(var buffer=new MemoryStream()){page.CopyTo(buffer);Send(s,"text/html; charset=utf-8",buffer.ToArray());}
      return;
+   }
+   if(lines[0]=="GET /manifest.json HTTP/1.1"){
+     Send(s,"application/manifest+json; charset=utf-8",utf.GetBytes(ManifestJson));return;
+   }
+   if(lines[0]=="GET /icon.png HTTP/1.1"||lines[0]=="GET /apple-touch-icon.png HTTP/1.1"){
+     Send(s,"image/png",GetAppIcon());return;
    }
    string auth;
    if(lines[0]=="POST /pair HTTP/1.1"){

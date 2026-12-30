@@ -1,12 +1,14 @@
 <!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#100e15"><title>TassClip</title>
+<meta name="theme-color" content="#100e15"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>TassClip</title>
 <style>
 [hidden]{display:none!important}
 *{box-sizing:border-box}
-body{background:#100e15;color:#fff;font:17px system-ui;max-width:480px;margin:auto;padding:22px 22px 120px}
+body{background:#100e15;color:#fff;font:17px system-ui;max-width:480px;margin:auto;padding:calc(18px + env(safe-area-inset-top)) 22px 120px}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
 h1{font-size:22px;letter-spacing:-.5px;margin:0}h1 b{color:#ee9560}
-h2{font-size:15px;color:#bdb4ca;font-weight:600;margin:28px 0 6px}
+h2{font-size:15px;color:#bdb4ca;font-weight:600;margin:24px 0 8px}
 #state{font-size:14px;color:#bdb4ca;text-align:right}#state::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#8a8296;margin-right:7px}
 #state.ok::before{background:#6fdc8c}#state.bad::before{background:#ff8d7a}
 button,textarea,.file{display:block;width:100%;font:inherit;border:0;border-radius:14px;background:#292531;color:#fff;margin:10px 0;padding:16px;text-align:center}
@@ -17,6 +19,9 @@ button:disabled{opacity:.5}
 .file:focus-within,button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #ee9560;outline-offset:2px}
 textarea{text-align:left;font-weight:400;resize:vertical}
 #inbox{background:#33240f;border-radius:16px;padding:16px;margin-bottom:18px}#inbox p{margin:0 0 4px;overflow-wrap:anywhere}#inbox button{background:#ffb27d;color:#22130a;margin-bottom:0}
+#progress{height:8px;border-radius:99px;background:#292531;overflow:hidden;margin:10px 0}#bar{height:100%;width:0;background:#ee9560;transition:width .15s}
+#recent{list-style:none;padding:0;margin:0}#recent li{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1d1a24;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14px;color:#d6cfe2}
+#recent span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#recent button{width:auto;min-height:36px;margin:0;padding:6px 12px;font-size:13px;border-radius:10px;background:#2f2a3a;flex-shrink:0}
 summary{padding:14px 0;color:#ceacff;cursor:pointer}
 #result{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:448px;margin:auto;padding:16px;border-radius:14px;background:#e9e2f5;color:#18111f;font-weight:600;overflow-wrap:anywhere}
 #result.bad{background:#ffd3cb}#result:empty{display:none}
@@ -31,17 +36,19 @@ summary{padding:14px 0;color:#ceacff;cursor:pointer}
 
 <main id="paired" hidden>
 <div id="inbox" hidden><p id="offer"></p><button id="take">Receber</button><button id="save" hidden>Salvar</button></div>
+<div id="progress" hidden><div id="bar"></div></div>
 <button id="paste" class="primary big">Colar e enviar ao PC</button>
 <label class="file">Enviar fotos ou arquivos<input type="file" id="file" multiple></label>
 <button id="read">Copiar o clipboard do PC</button>
 <details id="manual"><summary>Digitar ou ver o texto</summary>
 <textarea id="text" rows="5" aria-label="Texto" placeholder="Escreva ou cole aqui"></textarea>
 <button id="send">Enviar este texto</button><button id="copy">Copiar este texto</button></details>
+<section id="historyWrap" hidden><h2>Recentes nesta sessão</h2><ul id="recent"></ul></section>
 <button id="forget" class="quiet">Desconectar este celular</button>
 </main>
 <div id="result" role="status"></div>
 <script>
-const el=id=>document.getElementById(id),MAX=20971520;
+const el=id=>document.getElementById(id),MAX=20971520,recent=[];
 let key=localStorage.getItem("tc"),token=location.hash.slice(1),busy=false,ready=null,shown="",hide;
 history.replaceState(null,"","/");
 function state(text,kind){el("state").textContent=text;el("state").className=kind||""}
@@ -50,6 +57,26 @@ function say(text,bad){
  if(text&&!bad)hide=setTimeout(()=>el("result").textContent="",6000);
 }
 function view(on){el("paired").hidden=!on;el("unpaired").hidden=on;if(!on)state("Não pareado","bad")}
+function setProgress(pct){
+ el("progress").hidden=pct===null;
+ if(pct!==null)el("bar").style.width=Math.max(4,Math.min(100,pct))+"%";
+}
+function logItem(label,copyText){
+ recent.unshift({label,copyText});
+ if(recent.length>5)recent.pop();
+ el("historyWrap").hidden=recent.length===0;
+ el("recent").innerHTML="";
+ for(const r of recent){
+  const li=document.createElement("li"),sp=document.createElement("span");
+  sp.textContent=r.label;li.appendChild(sp);
+  if(r.copyText){
+   const b=document.createElement("button");b.textContent="Copiar";
+   b.onclick=async()=>{try{await navigator.clipboard.writeText(r.copyText);say("Copiado.")}catch(e){el("text").value=r.copyText;el("manual").open=true;say("Toque em Copiar este texto.")}};
+   li.appendChild(b);
+  }
+  el("recent").appendChild(li);
+ }
+}
 async function request(path,body,extra={},secret=key){
  let response;
  try{response=await fetch(path,{method:body===undefined?"GET":"POST",body,headers:{Authorization:"Bearer "+secret,...extra},cache:"no-store"})}
@@ -65,16 +92,40 @@ async function request(path,body,extra={},secret=key){
 function run(task){return async()=>{
  if(busy)return;
  busy=true;say("Aguarde…");clearTimeout(hide);
- try{say(await task())}catch(e){say(e.message,true)}finally{busy=false}
+ try{say(await task())}catch(e){say(e.message,true)}finally{busy=false;setProgress(null)}
 }}
 function size(n){return n<1024?n+" B":n<1048576?Math.round(n/1024)+" KB":(n/1048576).toFixed(1).replace(".",",")+" MB"}
-function upload(file,name){
+function upload(file,name,index=0,total=1){
  if(!file.size||file.size>MAX)throw Error(name+": o limite é 20 MB por arquivo.");
- return request("/file",file,{"X-Name":encodeURIComponent(name)}).then(r=>r.text());
+ return new Promise((resolve,reject)=>{
+  const xhr=new XMLHttpRequest();
+  xhr.open("POST","/file");
+  xhr.setRequestHeader("Authorization","Bearer "+key);
+  xhr.setRequestHeader("X-Name",encodeURIComponent(name));
+  xhr.upload.onprogress=e=>{
+   if(e.lengthComputable){
+    const pct=Math.round(((index+(e.loaded/e.total))/total)*100);
+    setProgress(pct);
+    say((total>1?"Enviando "+(index+1)+"/"+total+": ":"Enviando "+name+": ")+Math.round(e.loaded*100/e.total)+"%");
+    clearTimeout(hide);
+   }
+  };
+  xhr.onload=()=>{
+   if(xhr.status>=200&&xhr.status<300){logItem("↑ "+name+" ("+size(file.size)+")");resolve(xhr.responseText);}
+   else{
+    if(xhr.status===401){key=null;localStorage.removeItem("tc");view(false);reject(Error("O pareamento foi removido no PC. Escaneie um novo QR."));}
+    else reject(Error(xhr.responseText||"Erro "+xhr.status));
+   }
+  };
+  xhr.onerror=()=>{state("PC fora de alcance","bad");reject(Error("Não achei o PC. Confira se ele está ligado e se o Tailscale está ativo neste celular."))};
+  xhr.send(file);
+ });
 }
 async function sendText(text){
  if(!text)throw Error("Nada para enviar. Copie algo primeiro.");
- await request("/clip",text);return "No PC, cole com Ctrl + V.";
+ await request("/clip",text);
+ logItem("↑ "+text.replace(/\s+/g," ").slice(0,48),text);
+ return "No PC, cole com Ctrl + V.";
 }
 // Safari only allows a clipboard write inside the tap, so it receives a promise.
 async function pull(path){
@@ -82,8 +133,10 @@ async function pull(path){
  try{
   await navigator.clipboard.write([new ClipboardItem({"text/plain":text.then(t=>new Blob([t],{type:"text/plain"}))})]);copied=true;
  }catch(e){}
- el("text").value=await text;
- if(!copied)try{await navigator.clipboard.writeText(el("text").value);copied=true}catch(e){}
+ const val=await text;
+ el("text").value=val;
+ logItem("↓ "+val.replace(/\s+/g," ").slice(0,48),val);
+ if(!copied)try{await navigator.clipboard.writeText(val);copied=true}catch(e){}
  if(copied)return "Copiado. Já pode colar neste celular.";
  el("manual").open=true;return "Texto recebido. Toque em Copiar este texto.";
 }
@@ -103,13 +156,14 @@ el("copy").onclick=run(async()=>{await navigator.clipboard.writeText(el("text").
 el("read").onclick=run(()=>pull("/clip"));
 el("file").onchange=run(async()=>{
  const files=[...el("file").files];let last="";el("file").value="";
- for(let i=0;i<files.length;i++){say("Enviando "+(i+1)+" de "+files.length+"…");clearTimeout(hide);last=await upload(files[i],files[i].name)}
+ for(let i=0;i<files.length;i++)last=await upload(files[i],files[i].name,i,files.length);
  return files.length>1?files.length+" arquivos no PC. Salve pela janela do TassClip.":last;
 });
 el("take").onclick=()=>run(async()=>{
- if(shown.startsWith("text")){const done=await pull("/file");shown="";el("inbox").hidden=true;return done}
+ if(shown.startsWith("text")){const done=await pull("/file");shown="";el("inbox").hidden=true;setTimeout(poll,150);return done}
  const r=await request("/file"),name=decodeURIComponent(r.headers.get("X-Name")||"arquivo.bin"),blob=await r.blob();
  ready=new File([blob],name,{type:({png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",pdf:"application/pdf",mp4:"video/mp4"})[name.split(".").pop().toLowerCase()]||"application/octet-stream"});
+ logItem("↓ "+name+" ("+size(blob.size)+")");
  el("take").hidden=true;el("save").hidden=false;el("offer").textContent=name+" chegou.";return "Toque em Salvar.";
 })();
 el("save").onclick=async()=>{
@@ -118,7 +172,7 @@ el("save").onclick=async()=>{
   if(navigator.canShare&&navigator.canShare({files:[ready]}))await navigator.share({files:[ready]});
   else{const a=document.createElement("a");a.href=URL.createObjectURL(ready);a.download=ready.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
  }catch(e){if(e.name!=="AbortError")say("Não foi possível salvar: "+e.message,true);return}
- ready=null;shown="";el("inbox").hidden=true;
+ ready=null;shown="";el("inbox").hidden=true;setTimeout(poll,150);
 };
 el("forget").onclick=()=>{if(confirm("Desconectar este celular do PC?")){localStorage.removeItem("tc");location.reload()}};
 async function poll(){
@@ -127,9 +181,12 @@ async function poll(){
   const item=await (await request("/inbox")).json();
   state("Conectado a "+location.hostname.split(".")[0],"ok");
   if(ready||busy)return;
-  shown=item.kind?item.kind+"|"+item.name:"";el("inbox").hidden=!shown;
-  if(shown){el("take").hidden=false;el("save").hidden=true;el("take").textContent=item.kind==="text"?"Copiar neste celular":"Receber";
-   el("offer").textContent=item.kind==="text"?"O PC enviou um texto.":"O PC enviou "+item.name+" ("+size(item.size)+")."}
+  shown=item.kind?item.kind+"|"+item.name+"|"+(item.count||1):"";el("inbox").hidden=!shown;
+  if(shown){
+   const extra=item.count>1?" (+"+(item.count-1)+" na fila)":"";
+   el("take").hidden=false;el("save").hidden=true;el("take").textContent=item.kind==="text"?"Copiar neste celular":"Receber";
+   el("offer").textContent=item.kind==="text"?"O PC enviou um texto"+extra+".":"O PC enviou "+item.name+" ("+size(item.size)+")"+extra+".";
+  }
  }catch(e){if(e.status===403)state("Pausado no PC","bad")}
 }
 (async()=>{

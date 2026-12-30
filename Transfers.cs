@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
+using System.Collections.Generic;
 
 sealed class Parcel {
     public const int Max=20971520;
@@ -45,7 +46,7 @@ sealed class Parcel {
 }
 partial class TassClip {
     static readonly object gate=new object();
-    static Parcel outgoing;
+    static readonly List<Parcel> outgoing=new List<Parcel>();
     static DateTime until,expires;
     static string ticket;
     static int pairings;
@@ -55,19 +56,32 @@ partial class TassClip {
     internal static bool TicketAlive{get{lock(gate)return ticket!=null&&DateTime.UtcNow<expires;}}
 
     internal static void Share(Parcel item){
-        lock(gate){outgoing=item;until=DateTime.UtcNow.AddMinutes(5);}
+        ShareAll(new[]{item});
     }
-    internal static Parcel Waiting(out TimeSpan left){
+    internal static void ShareAll(IList<Parcel> items){
+        if(items==null||items.Count==0)return;
         lock(gate){
-            left=until-DateTime.UtcNow;
-            if(left<=TimeSpan.Zero)outgoing=null;
-            return outgoing;
+            outgoing.Clear();
+            for(int i=0;i<items.Count;i++)outgoing.Add(items[i]);
+            until=DateTime.UtcNow.AddMinutes(5);
         }
     }
-    internal static void CancelShare(){lock(gate)outgoing=null;}
+    internal static Parcel Waiting(out TimeSpan left){
+        int count;
+        return Waiting(out left,out count);
+    }
+    internal static Parcel Waiting(out TimeSpan left,out int count){
+        lock(gate){
+            left=until-DateTime.UtcNow;
+            if(left<=TimeSpan.Zero)outgoing.Clear();
+            count=outgoing.Count;
+            return count>0?outgoing[0]:null;
+        }
+    }
+    internal static void CancelShare(){lock(gate)outgoing.Clear();}
     internal static void CancelPairing(){lock(gate)ticket=null;}
     internal static void Cancel(){
-        lock(gate){outgoing=null;ticket=null;}
+        lock(gate){outgoing.Clear();ticket=null;}
     }
     internal static string Issue(){
         var b=new byte[16];
@@ -82,15 +96,15 @@ partial class TassClip {
         using(pairing=new PairWindow(Tailscale.Check))pairing.ShowDialog();
         pairing=null;
     }
-    static void Send(Stream s,string type,byte[] data,string extra=""){
-        byte[] h=utf.GetBytes("HTTP/1.1 200 OK\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'\r\nConnection: close\r\nContent-Type: "+type+"\r\n"+extra+"Content-Length: "+data.Length+"\r\n\r\n");
+    internal static void Send(Stream s,string type,byte[] data,string extra=""){
+        byte[] h=utf.GetBytes("HTTP/1.1 200 OK\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'\r\nConnection: close\r\nContent-Type: "+type+"\r\n"+extra+"Content-Length: "+data.Length+"\r\n\r\n");
         s.Write(h,0,h.Length);s.Write(data,0,data.Length);
     }
     static void Inbox(Stream s){
-        TimeSpan left;
-        var item=Waiting(out left);
+        TimeSpan left;int count;
+        var item=Waiting(out left,out count);
         // Name only holds letters, digits, space and "_.-", so it needs no JSON escaping.
-        Reply(s,200,item==null?"{}":"{\"kind\":\""+(item.IsText?"text":"file")+"\",\"name\":\""+item.Name+"\",\"size\":"+item.Data.Length+"}");
+        Reply(s,200,item==null?"{}":"{\"kind\":\""+(item.IsText?"text":"file")+"\",\"name\":\""+item.Name+"\",\"size\":"+item.Data.Length+",\"count\":"+count+"}");
     }
     static void FileRequest(Stream s,bool post,System.Collections.Generic.Dictionary<string,string> headers,string auth){
         Parcel item;
@@ -111,14 +125,15 @@ partial class TassClip {
             }));
             Reply(s,200,picture?"Imagem no PC. Cole com Ctrl + V.":"Arquivo no PC. Salve pela janela do TassClip.");
         }else{
-            TimeSpan left;
-            item=Waiting(out left);
+            TimeSpan left;int count;
+            item=Waiting(out left,out count);
             if(item==null){Reply(s,404,"Nada esperando no PC.");return;}
             Send(s,item.IsText?"text/plain; charset=utf-8":"application/octet-stream",item.Data,"X-Name: "+Uri.EscapeDataString(item.Name)+"\r\n");
             // Cleared only after the bytes went out, so a dropped connection can be retried.
-            lock(gate)if(outgoing==item)outgoing=null;
+            lock(gate)if(outgoing.Count>0&&outgoing[0]==item)outgoing.RemoveAt(0);
             if(!test)history.BeginInvoke(new Action(()=>{
                 history.Record(false,item.IsText?utf.GetString(item.Data):item.Name,item.IsText?null:item);
+                history.RefreshStatus();
                 Notify("Entregue ao celular.");
             }));
         }
