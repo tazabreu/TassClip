@@ -2,7 +2,7 @@ name: Windows release
 on:
   workflow_dispatch:
   push:
-    tags: ['v1.0.0']
+    tags: ['v1.1.0']
 permissions:
   contents: write
 jobs:
@@ -18,4 +18,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
-        run: gh release create v1.0.0 TassClip-1.0.0.zip SHA256SUMS.txt --target "$env:GITHUB_SHA" --title "TassClip 1.0.0" --notes "Windows x64 • QR pairing, text and file transfers over Tailscale"
+        run: gh release create v1.1.0 TassClip-1.1.0.zip SHA256SUMS.txt --target "$env:GITHUB_SHA" --title "TassClip 1.1.0" --notes "Windows x64 • Guided pairing, one-tap paste and send, images on the clipboard, PC to phone inbox"

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Windows.Forms;
 using System.Diagnostics;
@@ -7,14 +7,14 @@ using System.Net;
 using System.Threading;
 using System.Text.RegularExpressions;
 
-[assembly:System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.1.0.0")]
 [assembly:System.Reflection.AssemblyProduct("TassClip")]
 static class Setup {
     const string Url="https://github.com/tazabreu/TassClip/releases/latest";
     static string DirectoryPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TassClip");
     static string Auto=Path.Combine(DirectoryPath,"check-updates");
     public static int Install(){
-        if(MessageBox.Show("Instalar o TassClip 1.0 para este usuário, criar um atalho no menu Iniciar e iniciar na bandeja com o Windows? Feche a versão anterior antes de continuar.","TassClip",MessageBoxButtons.OKCancel)!=DialogResult.OK)return 0;
+        if(MessageBox.Show("Instalar o TassClip 1.1 para este usuário, criar um atalho no menu Iniciar e iniciar na bandeja com o Windows? Feche a versão anterior antes de continuar.","TassClip",MessageBoxButtons.OKCancel)!=DialogResult.OK)return 0;
         try{
             Directory.CreateDirectory(DirectoryPath);
             string dest=Path.Combine(DirectoryPath,"TassClip.exe");
@@ -35,7 +35,7 @@ static class Setup {
         ThreadPool.QueueUserWorkItem(delegate{
             try{
                 var request=(HttpWebRequest)WebRequest.Create(Url);
-                request.AllowAutoRedirect=false;request.Timeout=6000;request.UserAgent="TassClip/1.0";
+                request.AllowAutoRedirect=false;request.Timeout=6000;request.UserAgent="TassClip/1.1";
                 using(var response=request.GetResponse()){
                     var match=Regex.Match(response.Headers["Location"]??"","/tag/v([0-9.]+)$");
                     if(match.Success && new Version(match.Groups[1].Value)>typeof(Setup).Assembly.GetName().Version)

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parear o celular com o PC | TassClip</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#100e15;color:#f4f1f8;font:18px/1.6 "Segoe UI",system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:48px 22px 80px}
+h1{font-size:38px;line-height:1.15;letter-spacing:-1px;margin:0 0 12px}
+h2{font-size:25px;margin:56px 0 12px;line-height:1.3}
+p{margin:0 0 14px}.lead{color:#c9c1d6;font-size:20px}
+a{color:#ceacff}strong{color:#fff}
+.steps{list-style:none;padding:0;margin:28px 0;counter-reset:s}
+.steps>li{counter-increment:s;border-top:1px solid #35303f;padding:24px 0 20px 60px;position:relative}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:24px;width:40px;height:40px;border-radius:50%;background:#c6aaff;color:#18111f;font-weight:700;display:grid;place-items:center}
+.steps h3{margin:4px 0 6px;font-size:21px}
+label.done{display:inline-flex;gap:10px;align-items:center;cursor:pointer;color:#c9c1d6;padding:6px 0}
+label.done input{width:20px;height:20px;accent-color:#6fdc8c}
+li:has(input:checked)::before{content:"✓";background:#6fdc8c}
+.note{background:#33240f;color:#ffd9b8;border-radius:12px;padding:14px 18px;margin:14px 0}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}
+th,td{text-align:left;vertical-align:top;padding:14px 16px 14px 0;border-top:1px solid #35303f}
+th{color:#c9c1d6;font-weight:600}
+details{border-top:1px solid #35303f;padding:4px 0}details:last-of-type{border-bottom:1px solid #35303f}
+summary{cursor:pointer;padding:12px 0;font-weight:600}
+code{background:#292531;border-radius:6px;padding:2px 7px;font:15px Consolas,monospace;overflow-wrap:anywhere}
+pre{background:#1d1a24;border-radius:12px;padding:16px;overflow-x:auto}pre code{background:none;padding:0}
+:focus-visible{outline:3px solid #ee9560;outline-offset:3px}
+@media print{body{background:#fff;color:#000}.lead,th,label.done{color:#333}strong,summary{color:#000}.note,pre,code{background:#eee;color:#000}}
+</style></head><body><main>
+
+<h1>Parear o celular com o PC</h1>
+<p class="lead">Você copia no celular e cola no PC, e vice-versa. A configuração é feita uma vez só. Depois, basta abrir a página no celular.</p>
+
+<ol class="steps">
+<li><h3>Tailscale no PC</h3>
+<p>Instale pelo site <a href="https://tailscale.com/download/windows">tailscale.com/download</a> e entre na sua conta. Ele cria uma rede privada entre os seus aparelhos.</p>
+<label class="done"><input type="checkbox"> O ícone na bandeja mostra Connected</label></li>
+
+<li><h3>Tailscale no celular</h3>
+<p>Instale o app Tailscale pela App Store ou Google Play. Entre com <strong>a mesma conta do PC</strong> e ligue a chave no topo do app.</p>
+<label class="done"><input type="checkbox"> O PC aparece na lista do app</label></li>
+
+<li><h3>TassClip no PC</h3>
+<p>Se uma versão antiga estiver aberta, clique com o botão direito no ícone da bandeja e escolha Sair. Depois abra <code>TassClip-Setup.exe</code>. O instalador não é assinado, então o Windows pode mostrar um aviso.</p>
+<p>A janela <strong>Parear celular</strong> abre sozinha e mostra o que falta. Se aparecer <strong>Ativar conexão privada</strong>, clique. Se o navegador abrir, autorize HTTPS no Tailscale e volte.</p>
+<label class="done"><input type="checkbox"> O QR apareceu na tela</label></li>
+
+<li><h3>Escaneie o QR</h3>
+<p>Aponte a câmera do celular para o QR e abra o link no Safari ou no Chrome. O QR vale por 2 minutos e se renova sozinho.</p>
+<div class="note">A primeira abertura pode levar alguns segundos, enquanto o Tailscale prepara o certificado HTTPS.</div>
+<label class="done"><input type="checkbox"> O celular mostra Conectado</label></li>
+
+<li><h3>Teste</h3>
+<p>Copie um texto no celular, toque em <strong>Colar e enviar ao PC</strong> e aceite Colar se o celular perguntar. No PC, pressione <strong>Ctrl+V</strong>.</p>
+<p>Deixe a página nos favoritos. Sempre abra no mesmo navegador, porque o pareamento fica guardado nele.</p>
+<label class="done"><input type="checkbox"> O texto apareceu no PC</label></li>
+</ol>
+
+<h2>No dia a dia</h2>
+<div class="scroll"><table>
+<tr><th>Quero</th><th>Faça</th></tr>
+<tr><td>Texto do celular no PC</td><td>Copie, toque em <strong>Colar e enviar ao PC</strong> e use Ctrl+V.</td></tr>
+<tr><td>Foto do celular no PC</td><td>Toque em <strong>Enviar fotos ou arquivos</strong>. PNG e JPEG já ficam prontos para o Ctrl+V.</td></tr>
+<tr><td>Arquivo do celular no PC</td><td>Mesmo botão. No PC, abra o TassClip e clique em <strong>Salvar como</strong>.</td></tr>
+<tr><td>Texto ou captura do PC no celular</td><td>Copie no PC, clique em <strong>Enviar clipboard</strong> e abra a página no celular. O item aparece no topo.</td></tr>
+<tr><td>Arquivo do PC no celular</td><td>Arraste para a janela do TassClip. No celular, toque em <strong>Receber</strong> e depois em <strong>Salvar</strong>.</td></tr>
+</table></div>
+<p>O que você envia do PC espera por 5 minutos. O limite é 20 MB por arquivo e 64 KB por texto.</p>
+
+<h2>Se algo não funcionar</h2>
+<details><summary>PC fora de alcance</summary><p>Ligue o Tailscale no celular. Confira se o PC está ligado e acordado. Se outra VPN estiver ativa no celular, desligue: normalmente só uma funciona por vez.</p></details>
+<details><summary>TassClip fechado no PC</summary><p>O Tailscale respondeu, mas o app não está aberto. Abra o TassClip pelo menu Iniciar.</p></details>
+<details><summary>O QR já foi usado ou expirou</summary><p>Clique em Parear celular de novo e escaneie o QR que está na tela naquele momento.</p></details>
+<details><summary>O navegador não liberou a colagem</summary><p>Abra <strong>Digitar ou ver o texto</strong>, cole no campo e toque em <strong>Enviar este texto</strong>.</p></details>
+<details><summary>Não consigo copiar o clipboard do PC pelo celular</summary><p>Isso vem desligado por segurança. Use <strong>Enviar clipboard</strong> no PC ou marque <strong>Celular pode ler o clipboard</strong>. Com a opção marcada, um celular pareado lê o que estiver copiado, inclusive senhas. Ela se desliga quando você sai do app.</p></details>
+<details><summary>Perdi o celular</summary><p>No ícone da bandeja, clique com o botão direito e escolha <strong>Desconectar todos os celulares</strong>. Remova também o aparelho no painel do Tailscale.</p></details>
+
+<h2>Segurança</h2>
+<p>O TassClip atende somente o próprio PC, e o Tailscale entrega a conexão só aos seus aparelhos. Não ligue o Funnel, que tornaria a página pública. Não compartilhe o QR nem a chave.</p>
+
+<h2>Opcional</h2>
+<details><summary>Ativar a conexão pelo terminal</summary>
+<pre><code>tailscale serve --bg --https=8443 http://127.0.0.1:49361
+tailscale serve status</code></pre></details>
+<details><summary>Atalhos do iPhone com toque duplo atrás</summary>
+<p>Em Parear celular, abra <strong>Ver chave para Atalhos do iPhone</strong>. No app Atalhos, crie um atalho com estas ações:</p>
+<ol><li>Obter Área de Transferência.</li><li>Obter Texto da Entrada.</li>
+<li>Obter Conteúdo de URL, com o endereço do PC seguido de <code>/clip</code>, por exemplo <code>https://meu-pc.exemplo.ts.net:8443/clip</code>. Método POST. Cabeçalho <code>Authorization</code> com valor <code>Bearer SUA_CHAVE</code>. Cabeçalho <code>Content-Type</code> com valor <code>text/plain; charset=utf-8</code>. Corpo do tipo Arquivo, com o texto da etapa anterior.</li>
+<li>Mostrar Resultado. Espere OK antes de colar.</li></ol>
+<p>Para receber, marque a leitura do clipboard no PC e crie outro atalho com o mesmo endereço e Authorization, método GET, seguido de Copiar para Área de Transferência.</p>
+<p>Em Ajustes, Acessibilidade, Toque, Tocar Atrás, associe o atalho ao toque duplo. Não compartilhe atalhos preenchidos: eles contêm a chave.</p></details>
+<details><summary>Usar com mais de um PC</summary><p>Instale em cada PC e escaneie o QR de cada um. Cada PC tem o próprio endereço, então salve um favorito para cada.</p></details>
+<details><summary>Remover o TassClip</summary>
+<p>Desligue a conexão, saia pela bandeja, apague o atalho do menu Iniciar, o valor TassClip em <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code> e a pasta <code>%LOCALAPPDATA%\TassClip</code>.</p>
+<pre><code>tailscale serve --https=8443 off</code></pre></details>
+</main></body></html>

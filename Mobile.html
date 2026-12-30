@@ -1,35 +1,143 @@
-<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TassClip</title>
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#100e15"><title>TassClip</title>
 <style>
-body{background:#100e15;color:white;font:16px system-ui;max-width:480px;margin:auto;padding:22px}b{color:#ee9560}h1{letter-spacing:-1px}h2{font-size:15px;color:#c4a6ff;margin-top:28px}button,textarea,input{box-sizing:border-box;font:inherit;padding:14px;border:none;border-radius:12px;background:#292531;color:white;margin:5px 0;width:100%}button{font-weight:600}button.primary{background:#c6aaff;color:#18111f}textarea{resize:vertical}p{color:#ffc18d}small{color:#bdb4ca}a{color:#ceacff}
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+body{background:#100e15;color:#fff;font:17px system-ui;max-width:480px;margin:auto;padding:22px 22px 120px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+h1{font-size:22px;letter-spacing:-.5px;margin:0}h1 b{color:#ee9560}
+h2{font-size:15px;color:#bdb4ca;font-weight:600;margin:28px 0 6px}
+#state{font-size:14px;color:#bdb4ca;text-align:right}#state::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#8a8296;margin-right:7px}
+#state.ok::before{background:#6fdc8c}#state.bad::before{background:#ff8d7a}
+button,textarea,.file{display:block;width:100%;font:inherit;border:0;border-radius:14px;background:#292531;color:#fff;margin:10px 0;padding:16px;text-align:center}
+button,.file{font-weight:600;min-height:56px;cursor:pointer}
+button:disabled{opacity:.5}
+.primary{background:#c6aaff;color:#18111f}.big{min-height:88px;font-size:20px}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.file:focus-within,button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #ee9560;outline-offset:2px}
+textarea{text-align:left;font-weight:400;resize:vertical}
+#inbox{background:#33240f;border-radius:16px;padding:16px;margin-bottom:18px}#inbox p{margin:0 0 4px;overflow-wrap:anywhere}#inbox button{background:#ffb27d;color:#22130a;margin-bottom:0}
+summary{padding:14px 0;color:#ceacff;cursor:pointer}
+#result{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:448px;margin:auto;padding:16px;border-radius:14px;background:#e9e2f5;color:#18111f;font-weight:600;overflow-wrap:anywhere}
+#result.bad{background:#ffd3cb}#result:empty{display:none}
+.quiet{background:none;color:#bdb4ca;font-weight:400}ol{padding-left:22px;line-height:1.6}
 </style>
-<h1><b>[t+]</b> TassClip</h1><small id="state">Conectando…</small>
-<h2>TEXTO</h2><textarea id="text" rows="4" placeholder="Cole aqui o texto ou link"></textarea>
-<button id="send" class="primary">Enviar ao PC</button><button id="read">Receber do PC</button><button id="copy">Copiar texto</button>
-<h2>FOTOS E ARQUIVOS · 20 MiB</h2><input type="file" id="file"><button id="upload" class="primary">Enviar arquivo ao PC</button><button id="download">Buscar arquivo do PC</button>
-<a id="save" hidden>Salvar arquivo</a><p id="result" role="status"></p>
-<button id="forget">Desconectar deste navegador</button>
+<header><h1><b>[t+]</b> TassClip</h1><span id="state">Conectando…</span></header>
+
+<section id="unpaired" hidden>
+<p>Este celular ainda não está pareado.</p>
+<ol><li>No PC, abra o TassClip.</li><li>Clique em <strong>Parear celular</strong>.</li><li>Aponte a câmera deste celular para o QR.</li></ol>
+</section>
+
+<main id="paired" hidden>
+<div id="inbox" hidden><p id="offer"></p><button id="take">Receber</button><button id="save" hidden>Salvar</button></div>
+<button id="paste" class="primary big">Colar e enviar ao PC</button>
+<label class="file">Enviar fotos ou arquivos<input type="file" id="file" multiple></label>
+<button id="read">Copiar o clipboard do PC</button>
+<details id="manual"><summary>Digitar ou ver o texto</summary>
+<textarea id="text" rows="5" aria-label="Texto" placeholder="Escreva ou cole aqui"></textarea>
+<button id="send">Enviar este texto</button><button id="copy">Copiar este texto</button></details>
+<button id="forget" class="quiet">Desconectar este celular</button>
+</main>
+<div id="result" role="status"></div>
 <script>
-const el=id=>document.getElementById(id);
-let key=localStorage.getItem("tc"),token=location.hash.slice(1);
+const el=id=>document.getElementById(id),MAX=20971520;
+let key=localStorage.getItem("tc"),token=location.hash.slice(1),busy=false,ready=null,shown="",hide;
 history.replaceState(null,"","/");
-async function request(path,body,extra={}){
- const response=await fetch(path,{method:body===undefined?"GET":"POST",body,headers:{Authorization:"Bearer "+key,...extra},cache:"no-store"});
- if(!response.ok)throw Error(await response.text());
+function state(text,kind){el("state").textContent=text;el("state").className=kind||""}
+function say(text,bad){
+ clearTimeout(hide);el("result").textContent=text;el("result").className=bad?"bad":"";
+ if(text&&!bad)hide=setTimeout(()=>el("result").textContent="",6000);
+}
+function view(on){el("paired").hidden=!on;el("unpaired").hidden=on;if(!on)state("Não pareado","bad")}
+async function request(path,body,extra={},secret=key){
+ let response;
+ try{response=await fetch(path,{method:body===undefined?"GET":"POST",body,headers:{Authorization:"Bearer "+secret,...extra},cache:"no-store"})}
+ catch(e){state("PC fora de alcance","bad");throw Error("Não achei o PC. Confira se ele está ligado e se o Tailscale está ativo neste celular.")}
+ if(!response.ok){
+  const error=Error(await response.text()||"O PC não respondeu ("+response.status+").");error.status=response.status;
+  if(response.status===401&&path!=="/pair"){key=null;localStorage.removeItem("tc");view(false);error.message="O pareamento foi removido no PC. Escaneie um novo QR."}
+  if(response.status>=502)state("TassClip fechado no PC","bad");
+  throw error;
+ }
  return response;
 }
-function run(task){return async()=>{el("result").textContent="Aguarde…";try{el("result").textContent=await task()}catch(e){el("result").textContent=e.message}}}
-run(async()=>{
- if(token){key=token;key=await (await request("/pair","")).text();localStorage.setItem("tc",key);token=""}
- if(!key)throw Error("Escaneie o QR do PC.");
- await request("/status");el("state").textContent="Pareado com "+location.hostname;
- return "Pronto para transferir.";
-})().then(()=>{if(el("state").textContent==="Conectando…")el("state").textContent="Escaneie um novo QR."});
-el("send").onclick=run(async()=>{await request("/clip",el("text").value);return "Cole no PC com Ctrl + V."});
-el("read").onclick=run(async()=>{el("text").value=await (await request("/clip")).text();return "Texto recebido."});
+function run(task){return async()=>{
+ if(busy)return;
+ busy=true;say("Aguarde…");clearTimeout(hide);
+ try{say(await task())}catch(e){say(e.message,true)}finally{busy=false}
+}}
+function size(n){return n<1024?n+" B":n<1048576?Math.round(n/1024)+" KB":(n/1048576).toFixed(1).replace(".",",")+" MB"}
+function upload(file,name){
+ if(!file.size||file.size>MAX)throw Error(name+": o limite é 20 MB por arquivo.");
+ return request("/file",file,{"X-Name":encodeURIComponent(name)}).then(r=>r.text());
+}
+async function sendText(text){
+ if(!text)throw Error("Nada para enviar. Copie algo primeiro.");
+ await request("/clip",text);return "No PC, cole com Ctrl + V.";
+}
+// Safari only allows a clipboard write inside the tap, so it receives a promise.
+async function pull(path){
+ const text=request(path).then(r=>r.text());let copied=false;
+ try{
+  await navigator.clipboard.write([new ClipboardItem({"text/plain":text.then(t=>new Blob([t],{type:"text/plain"}))})]);copied=true;
+ }catch(e){}
+ el("text").value=await text;
+ if(!copied)try{await navigator.clipboard.writeText(el("text").value);copied=true}catch(e){}
+ if(copied)return "Copiado. Já pode colar neste celular.";
+ el("manual").open=true;return "Texto recebido. Toque em Copiar este texto.";
+}
+el("paste").onclick=run(async()=>{
+ let items;
+ try{items=await navigator.clipboard.read()}
+ catch(e){el("manual").open=true;el("text").focus();throw Error("O navegador não liberou a colagem. Cole no campo de texto e toque em Enviar este texto.")}
+ for(const item of items){
+  const type=item.types.find(t=>t==="image/png"||t==="image/jpeg");
+  if(type)return upload(await item.getType(type),"colado."+(type==="image/png"?"png":"jpg"));
+ }
+ for(const item of items)if(item.types.includes("text/plain"))return sendText(await (await item.getType("text/plain")).text());
+ throw Error("Nada para enviar. Copie um texto ou imagem primeiro.");
+});
+el("send").onclick=run(()=>sendText(el("text").value));
 el("copy").onclick=run(async()=>{await navigator.clipboard.writeText(el("text").value);return "Copiado."});
-el("upload").onclick=run(async()=>{const f=el("file").files[0];if(!f||!f.size||f.size>20971520)throw Error("Escolha um arquivo de 1 byte a 20 MiB.");await request("/file",f,{"X-Name":encodeURIComponent(f.name)});return "Abra o histórico no PC para salvar."});
-el("download").onclick=run(async()=>{let a=el("save");a.hidden=true;const r=await request("/file");if(a.href)URL.revokeObjectURL(a.href);a.href=URL.createObjectURL(await r.blob());a.download=decodeURIComponent(r.headers.get("X-Name"));a.textContent="Salvar "+a.download;a.hidden=false;return "Toque no link para salvar."});
-el("forget").onclick=()=>{localStorage.removeItem("tc");location.reload()};
+el("read").onclick=run(()=>pull("/clip"));
+el("file").onchange=run(async()=>{
+ const files=[...el("file").files];let last="";el("file").value="";
+ for(let i=0;i<files.length;i++){say("Enviando "+(i+1)+" de "+files.length+"…");clearTimeout(hide);last=await upload(files[i],files[i].name)}
+ return files.length>1?files.length+" arquivos no PC. Salve pela janela do TassClip.":last;
+});
+el("take").onclick=()=>run(async()=>{
+ if(shown.startsWith("text")){const done=await pull("/file");shown="";el("inbox").hidden=true;return done}
+ const r=await request("/file"),name=decodeURIComponent(r.headers.get("X-Name")||"arquivo.bin"),blob=await r.blob();
+ ready=new File([blob],name,{type:({png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",pdf:"application/pdf",mp4:"video/mp4"})[name.split(".").pop().toLowerCase()]||"application/octet-stream"});
+ el("take").hidden=true;el("save").hidden=false;el("offer").textContent=name+" chegou.";return "Toque em Salvar.";
+})();
+el("save").onclick=async()=>{
+ if(!ready)return;
+ try{
+  if(navigator.canShare&&navigator.canShare({files:[ready]}))await navigator.share({files:[ready]});
+  else{const a=document.createElement("a");a.href=URL.createObjectURL(ready);a.download=ready.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+ }catch(e){if(e.name!=="AbortError")say("Não foi possível salvar: "+e.message,true);return}
+ ready=null;shown="";el("inbox").hidden=true;
+};
+el("forget").onclick=()=>{if(confirm("Desconectar este celular do PC?")){localStorage.removeItem("tc");location.reload()}};
+async function poll(){
+ if(busy||!key||document.hidden)return;
+ try{
+  const item=await (await request("/inbox")).json();
+  state("Conectado a "+location.hostname.split(".")[0],"ok");
+  if(ready||busy)return;
+  shown=item.kind?item.kind+"|"+item.name:"";el("inbox").hidden=!shown;
+  if(shown){el("take").hidden=false;el("save").hidden=true;el("take").textContent=item.kind==="text"?"Copiar neste celular":"Receber";
+   el("offer").textContent=item.kind==="text"?"O PC enviou um texto.":"O PC enviou "+item.name+" ("+size(item.size)+")."}
+ }catch(e){if(e.status===403)state("Pausado no PC","bad")}
+}
+(async()=>{
+ if(token){
+  try{key=await (await request("/pair","",{},token)).text();localStorage.setItem("tc",key);say("Pareado. Copie algo e toque em Colar e enviar.")}
+  catch(e){say(e.status===401?"Este QR já foi usado ou expirou. Escaneie o QR que está na tela do PC agora.":e.message,true)}
+ }
+ view(!!key);poll();setInterval(poll,3000);
+ document.addEventListener("visibilitychange",poll);
+})();
 </script></html>
-
